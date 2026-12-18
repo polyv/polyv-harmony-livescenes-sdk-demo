@@ -23,7 +23,6 @@ export struct PLVLWChatroomLayout {
   @State private tabSelectIndex: number = 0
   private readonly tabsController = new TabsController()
   private observers: MutableObserver[] = []
-
   aboutToAppear(): void {
     this.observeChatroomInteractMessage()
     this.layoutDataBus.chatTabStatus.observe(status => {
@@ -51,7 +50,7 @@ export struct PLVLWChatroomLayout {
       }) {
         if (this.showChatLayout) {
           TabContent() {
-            PLVLWChatLiveContentLayout()
+            PLVLWChatLiveContentLayout({ displayEffectsEnabled: this.showChatLayout && this.tabSelectIndex === 0 })
           }.clip(false)
         }
 

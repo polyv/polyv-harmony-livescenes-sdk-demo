@@ -1,7 +1,6 @@
 import { PLVTAnswerEvent } from '@polyvharmony/live-scenes-sdk'
 import { lateInit } from '@polyvharmony/media-player-sdk'
 import {
-  actorBackgroundColor,
   ChatContentItemLongPressPopup,
   ChatItemActionCallback,
   chatItemImageDisplaySize,
@@ -40,9 +39,7 @@ export struct PLVLWChatContentItemQuizMessage {
       if (!this.isImageEvent) {
         PLVLWChatContentItemSpeakContent({
           avatar: chatMessageAvatar(this.message.user?.getPic(), this.message.user?.userType),
-          actor: this.message.user?.getActor(),
-          actorColorForeground: $r('app.color.plvlw_chat_actor_foreground_color'),
-          actorColorBackground: actorBackgroundColor(this.message.user?.userType),
+          user: this.message.user,
           nick: this.message.user?.nick,
           nickColor: nickForegroundColor(this.message.user?.userType),
           speakMessage: this.message.content,
@@ -51,9 +48,7 @@ export struct PLVLWChatContentItemQuizMessage {
       } else {
         PLVLWChatContentItemSpeakContent({
           avatar: chatMessageAvatar(this.message.user?.getPic(), this.message.user?.userType),
-          actor: this.message.user?.getActor(),
-          actorColorForeground: $r('app.color.plvlw_chat_actor_foreground_color'),
-          actorColorBackground: actorBackgroundColor(this.message.user?.userType),
+          user: this.message.user,
           nick: this.message.user?.nick,
           nickColor: nickForegroundColor(this.message.user?.userType)
         })

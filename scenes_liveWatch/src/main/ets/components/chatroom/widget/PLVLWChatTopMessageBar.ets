@@ -1,9 +1,11 @@
+import { PLVLWUserLevelSpans } from './PLVLWUserLevelLabels'
 import {
   PLVBaseIdEvent,
   PLVCommonConstants,
   PLVJSONUtils,
   PLVLiveSceneSDK,
   PLVLoginEvent,
+  PLVUserLevel,
   PLVSocketOnEvent
 } from '@polyvharmony/live-scenes-sdk'
 import { delay, lateInit, PLVMediaPlayerAppContext, Promises } from '@polyvharmony/media-player-sdk'
@@ -18,8 +20,10 @@ const HIDE_DURATION = 1000
  */
 @Component
 export struct PLVLWChatTopMessageBar {
+  @StorageLink('plvlwUserLevelLabelRevision') private userLevelLabelRevision: number = 0
   @LocalStorageLink('sdk') sdk: PLVLiveSceneSDK = lateInit()
   @State private message: string = ' '
+  @State private userLevels: PLVUserLevel[] = []
   @State private messageBackgroundColor: ResourceColor = $r('app.color.plvlw_chat_top_message_login_background')
   @State private messageTranslateX: number = -px2vp(display.getDefaultDisplaySync().width)
   @State private messageAlpha: number = 0
@@ -43,7 +47,10 @@ export struct PLVLWChatTopMessageBar {
 
   build() {
     Row() {
-      Text(this.message)
+      Text() {
+        PLVLWUserLevelSpans(() => this.userLevels, true, () => this.userLevelLabelRevision)
+        Span(this.message)
+      }
         .fontSize(12)
         .fontColor($r('app.color.plvlw_chat_top_message_text'))
         .backgroundColor(this.messageBackgroundColor)
@@ -76,6 +83,7 @@ export struct PLVLWChatTopMessageBar {
         } else {
           const wrapper = new MessageWrapper()
           wrapper.eventType = eventType
+          wrapper.userLevels = loginEvent.user?.getUserLevels() ?? []
           wrapper.buildMessage = (): string => {
             const count = this.messageCountMap.get(eventType) ?? 1
             const nick = loginEvent.user?.nick ?? ''
@@ -106,6 +114,9 @@ export struct PLVLWChatTopMessageBar {
     }
 
     this.message = wrapper.buildMessage?.() ?? ''
+    this.userLevels = wrapper.userLevels
+    this.messageBackgroundColor = PLVUserLevel.firstBackgroundColor(this.userLevels)
+      ?? $r('app.color.plvlw_chat_top_message_login_background')
     this.messageCountMap.delete(wrapper.eventType ?? '')
     this.messageShowing = true
     this.messageTranslateX = -px2vp(display.getDefaultDisplaySync().width)
@@ -149,6 +160,7 @@ export struct PLVLWChatTopMessageBar {
 }
 
 class MessageWrapper {
+  userLevels: PLVUserLevel[] = []
   eventType?: string
   buildMessage?: () => string
 }

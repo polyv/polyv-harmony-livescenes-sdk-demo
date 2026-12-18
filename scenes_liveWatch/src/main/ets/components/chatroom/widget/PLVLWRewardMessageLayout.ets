@@ -1,8 +1,10 @@
+import { PLVLWUserLevelSpans } from './PLVLWUserLevelLabels'
 import {
   PLVCommonConstants,
   PLVJSONUtils,
   PLVLiveSceneSDK,
   PLVRewardEvent,
+  PLVUserLevel,
   PLVSocketOnEvent
 } from '@polyvharmony/live-scenes-sdk';
 import {
@@ -116,6 +118,7 @@ export struct PLVLWRewardMessageLayout {
 
 @Component
 struct RewardMessageItem {
+  @StorageLink('plvlwUserLevelLabelRevision') private userLevelLabelRevision: number = 0
   rewardEvent: PLVRewardEvent = lateInit()
   onFinish: () => void = lateInit()
   @State private itemHeight: number = 0
@@ -126,6 +129,7 @@ struct RewardMessageItem {
   @State private giftText: string = ''
   @State private giftImage: string = ''
   @State private giftCount: number = 1
+  @State private backgroundColors: [ResourceColor, number][] = []
 
   aboutToAppear(): void {
     this.avatarUrl = this.rewardEvent.content?.getUimg() ?? AVATAR_DEFAULT
@@ -134,6 +138,9 @@ struct RewardMessageItem {
     this.giftImage = this.rewardEvent.content?.getGimg() ?? ''
     this.giftCount = this.rewardEvent.content?.goodNum ?? 1
 
+    const background = PLVUserLevel.firstBackgroundColor(this.rewardEvent.content?.getUserLevels())
+    this.backgroundColors = background ? [['#80' + background.slice(-6), 0], ['#4D' + background.slice(-6), 1]]
+      : REWARD_ITEM_BACKGROUND_GRADIENTS[randomInt(0, REWARD_ITEM_BACKGROUND_GRADIENTS.length)]
     this.runAnim()
   }
 
@@ -153,7 +160,10 @@ struct RewardMessageItem {
           })
           .clipShape(new CircleShape({ width: 28, height: 28 }))
 
-        Text(this.nick)
+        Text() {
+          PLVLWUserLevelSpans(() => this.rewardEvent.content?.getUserLevels() ?? [], true, () => this.userLevelLabelRevision)
+          Span(this.nick)
+        }
           .id('reward_item_nick')
           .fontSize(12)
           .fontColor($r('app.color.plvlw_reward_message_nick_text'))
@@ -203,7 +213,7 @@ struct RewardMessageItem {
       .borderRadius(18)
       .linearGradient({
         angle: 90,
-        colors: REWARD_ITEM_BACKGROUND_GRADIENTS[randomInt(0, REWARD_ITEM_BACKGROUND_GRADIENTS.length)]
+        colors: this.backgroundColors
       })
 
       if (this.giftCount > 1) {

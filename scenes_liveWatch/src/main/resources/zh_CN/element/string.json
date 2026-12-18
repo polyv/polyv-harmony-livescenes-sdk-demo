@@ -495,6 +495,34 @@
     {
       "name": "plvlw_player_seek_forward",
       "value": "快进 %d 秒"
+    },
+    {
+      "name": "plvlw_chat_behavior_visit",
+      "value": "来了"
+    },
+    {
+      "name": "plvlw_chat_behavior_like",
+      "value": "赞了"
+    },
+    {
+      "name": "plvlw_chat_behavior_follow",
+      "value": "关注了主讲"
+    },
+    {
+      "name": "plvlw_chat_behavior_reconnect",
+      "value": "聊天室重新连接成功"
+    },
+    {
+      "name": "plvlw_product_hot_banner_tip",
+      "value": "热卖"
+    },
+    {
+      "name": "plvlw_product_hot_banner_unavailable",
+      "value": "商品暂不可购买"
+    },
+    {
+      "name": "plvlw_product_hot_banner_inner",
+      "value": "当前客户端暂不支持直接购买"
     }
   ]
 }

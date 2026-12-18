@@ -1,3 +1,4 @@
+import { PLVLWUserActorSpan, PLVLWUserLevelSpans } from '../../widget/PLVLWUserLevelLabels'
 import {
   IPLVCanReplyEvent,
   PLVChatImgEvent,
@@ -13,6 +14,7 @@ import {
   PLVLocalSpeakEvent,
   PLVRedPaperEvent,
   PLVSpeakEvent,
+  PLVSocketUserBean,
   PLVTAnswerEvent,
   PLVTextUtils,
   PLVUserType
@@ -23,6 +25,9 @@ import { PLVLWFaceManager } from '../../../../common/PLVLWFaceManager'
 
 @Component
 export struct PLVLWChatContentItemSpeakContent {
+  @StorageLink('plvlwUserLevelLabelRevision') private userLevelLabelRevision: number = 0
+  user?: PLVSocketUserBean
+  badgeDark: boolean = true
   avatar?: ResourceStr
   actor?: string
   actorColorForeground?: ResourceColor
@@ -48,7 +53,9 @@ export struct PLVLWChatContentItemSpeakContent {
           .borderRadius(16)
       }
 
-      if (this.actor) {
+      if (this.user) {
+        PLVLWUserActorSpan(this.user)
+      } else if (this.actor) {
         Span(`  ${this.actor}  `)
           .fontSize(9)
           .fontColor(this.actorColorForeground)
@@ -63,6 +70,7 @@ export struct PLVLWChatContentItemSpeakContent {
 
         Span('  ').fontSize(9)
       }
+      PLVLWUserLevelSpans(() => this.user?.getUserLevels() ?? [], this.badgeDark, () => this.userLevelLabelRevision)
       if (this.nick) {
         Span(`${this.nick}:`)
           .fontSize(14)

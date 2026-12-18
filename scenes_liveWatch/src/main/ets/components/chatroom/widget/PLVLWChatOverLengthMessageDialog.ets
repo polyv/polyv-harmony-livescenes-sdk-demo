@@ -8,7 +8,6 @@ import {
 } from '@polyvharmony/live-scenes-sdk'
 import { CustomDialogPayload, lateInit } from '@polyvharmony/media-player-sdk'
 import {
-  actorBackgroundColor,
   nickForegroundColor,
   PLVLWChatContentItemSpeakContent
 } from '../adapter/item/chat-content-item-common'
@@ -75,9 +74,8 @@ struct PLVLWChatOverLengthMessageDialog {
       Scroll(this.scroller) {
         if (this.fullMessage) {
           PLVLWChatContentItemSpeakContent({
-            actor: this.payload.param?.message.user?.getActor(),
-            actorColorForeground: $r('app.color.plvlw_chat_actor_foreground_color'),
-            actorColorBackground: actorBackgroundColor(this.payload.param?.message.user?.userType),
+            user: this.payload.param?.message.user,
+            badgeDark: false,
             nick: this.payload.param?.message.user?.nick,
             nickColor: nickForegroundColor(this.payload.param?.message.user?.userType, '#333333'),
             speakMessage: this.fullMessage,

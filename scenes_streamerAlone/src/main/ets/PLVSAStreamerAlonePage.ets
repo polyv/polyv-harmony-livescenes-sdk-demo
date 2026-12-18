@@ -1,4 +1,4 @@
-import { PLVLiveSceneSDK, PLVSocketStatus, PLVSocketStatusSup, PLVToastUtils } from '@polyvharmony/live-scenes-sdk';
+import { PLVLiveSceneSDK, PLVSocketStatus, PLVSocketStatusSup, PLVStreamerErrorEvent, PLVToastUtils } from '@polyvharmony/live-scenes-sdk';
 import { MutableObserver, requireNotNull } from '@polyvharmony/media-player-sdk';
 import { display, mediaquery, router, window } from '@kit.ArkUI';
 import { PLVSAPageDataBus, PLVSAStreamerStage } from './common/PLVSAPageDataBus';
@@ -38,10 +38,12 @@ struct PLVSAStreamerAlonePage {
   @State isPortrait: boolean = true
   @State liveLayoutHasChildBlockTouch: boolean = false
   private exitDialogController: CustomDialogController | null = null
+  private streamerErrorDialogController: CustomDialogController | null = null
   private readonly queryOrientation = mediaquery.matchMediaSync('(orientation: landscape)');
   private observers: MutableObserver[] = []
 
   aboutToAppear(): void {
+    this.sdk.streamerManager.errorEvent.observe(event => this.onStreamerError(event)).pushTo(this.observers)
     this.setKeepScreenOn(true)
     this.sdk.initData(getContext() as common.UIAbilityContext)
     this.loginSocket()
@@ -107,6 +109,24 @@ struct PLVSAStreamerAlonePage {
     this.sdk?.socketManager.login()
   }
 
+  private onStreamerError(event: PLVStreamerErrorEvent): void {
+    if (event.code !== PLVStreamerErrorEvent.TRIAL_LIVE_LIMIT_FAIL) {
+      return
+    }
+    // SDK 已停止推流，页面只切换结束状态并显示错误提示。
+    this.pageDataBus.streamerStage.setValue(PLVSAStreamerStage.END)
+    this.streamerErrorDialogController?.close()
+    this.streamerErrorDialogController = new CustomDialogController({
+      builder: PLVSAConfirmDialog({
+        content: event.message,
+        hasCancel: false
+      }),
+      autoCancel: false,
+      customStyle: true
+    })
+    this.streamerErrorDialogController.open()
+  }
+
   private exitWithDialog(content: string | Resource) {
     this.sdk.linkmicManager.leaveLinkMic()
     this.sdk.streamerManager.finishStream()
@@ -135,6 +155,8 @@ struct PLVSAStreamerAlonePage {
   }
 
   aboutToDisappear(): void {
+    this.streamerErrorDialogController?.close()
+    this.streamerErrorDialogController = null
     this.setKeepScreenOn(false)
     this.queryOrientation.off("change")
     MutableObserver.disposeAll(this.observers)

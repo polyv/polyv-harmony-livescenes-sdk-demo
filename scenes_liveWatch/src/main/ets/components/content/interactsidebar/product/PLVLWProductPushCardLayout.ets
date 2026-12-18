@@ -11,6 +11,7 @@ export struct PLVLWProductPushCardLayout {
 
   aboutToAppear(): void {
     this.sdk.productManager.eventNotify.on('product_data', this.onProductData, this)
+    this.productDataBeanState.value = this.sdk.productManager.getData()
     this.productDataBeanState.observe(it => this.productDataBean = it).pushTo(this.observers)
   }
 
@@ -122,7 +123,7 @@ struct ImageProductCard {
 
   build() {
     Column() {
-      if (this.hotEffectEnable) {
+      if (this.hotEffectEnable && this.hotEffectClickTimes > 0) {
         Row() {
           Image(this.hotEffectIcon)
             .width(16)
@@ -384,7 +385,7 @@ struct NoImageProductCard {
 
   build() {
     Column() {
-      if (this.hotEffectEnable) {
+      if (this.hotEffectEnable && this.hotEffectClickTimes > 0) {
         Row() {
           Image(this.hotEffectIcon)
             .width(16)

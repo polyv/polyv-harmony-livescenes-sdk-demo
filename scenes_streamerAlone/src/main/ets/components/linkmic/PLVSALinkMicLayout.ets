@@ -19,7 +19,6 @@ import {
   MutableObserver
 } from '@polyvharmony/media-player-sdk'
 import { PLVSAPageDataBus, PLVSAStreamerStage } from '../../common/PLVSAPageDataBus'
-import { display } from '@kit.ArkUI'
 import { common, wantAgent } from '@kit.AbilityKit'
 import { backgroundTaskManager } from '@kit.BackgroundTasksKit'
 import {
@@ -28,6 +27,7 @@ import {
 } from './widgets/PLVSALinkMicMemberControlDialog'
 import { PLVSALinkMicViewerTimerLayout } from './widgets/PLVSALinkMicViewerTimerLayout'
 import { PLVSAConfirmDialog } from '../../common/widget/PLVSAConfirmDialog'
+import { PLVSALinkMicGridGeometry } from './PLVSALinkMicGridGeometry'
 
 @Component
 export struct PLVSALinkMicLayout {
@@ -140,17 +140,14 @@ struct LinkMicTeacherLayout {
 struct LinkMicTileLayout {
   @LocalStorageLink('sdk') sdk: PLVLiveSceneSDK = lateInit()
   @Consume('pageDataBus') pageDataBus: PLVSAPageDataBus
-  private readonly screenWidth: number = px2vp(display.getDefaultDisplaySync().width)
-  private readonly screenHeight: number = px2vp(display.getDefaultDisplaySync().height)
+  private containerWidth: number = 0
+  private containerHeight: number = 0
   @State linkmicViewers: PLVLinkMicViewer[] = []
-  @State gridColumnsTemplate: string = '1fr 1fr'
-  @State viewerItemWidth: number | string = this.screenWidth
-  @State viewerItemHeight: number | string = this.screenHeight
-  @State gridWidth: number | string = '100%'
-  @State gridHeight: number | string = '100%'
+  @State gridGeometry: PLVSALinkMicGridGeometry = new PLVSALinkMicGridGeometry(0, 0, 0, true)
   private observers: MutableObserver[] = []
 
   aboutToAppear(): void {
+    this.pageDataBus.isPortrait.observe(() => this.layoutViewers()).pushTo(this.observers)
     this.sdk.linkmicManager.channelLinkMicViewers.observe((viewers) => {
       this.linkmicViewers = viewers
       this.layoutViewers()
@@ -170,77 +167,38 @@ struct LinkMicTileLayout {
                 viewerInfoOverlayVisible: this.linkmicViewers.length > 1
               })
             }
-            .width(this.viewerItemWidth)
-            .height(this.viewerItemHeight)
+            .width(this.gridGeometry.itemWidth)
+            .height(this.gridGeometry.itemHeight)
           },
           (viewer: PLVLinkMicViewer) => viewer.xcomponentId
         )
       }
-      .width(this.gridWidth)
-      .height(this.gridHeight)
-      .columnsTemplate(this.gridColumnsTemplate)
+      .width(this.gridGeometry.gridWidth)
+      .height(this.gridGeometry.gridHeight)
+      .columnsTemplate(this.gridGeometry.columnsTemplate)
     }
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
+    .onAreaChange((oldArea: Area, newArea: Area) => {
+      const width = Number(newArea.width)
+      const height = Number(newArea.height)
+      if (width === this.containerWidth && height === this.containerHeight) {
+        return
+      }
+      this.containerWidth = width
+      this.containerHeight = height
+      this.layoutViewers()
+    })
   }
 
   private layoutViewers() {
-    const viewers = this.linkmicViewers
-    const isPortrait = this.pageDataBus.isPortrait.value;
-    if (viewers.length <= 1) {
-      this.gridColumnsTemplate = '1fr'
-      this.viewerItemWidth = '100%'
-      this.viewerItemHeight = '100%'
-      this.gridHeight = '100%'
-    } else if (viewers.length <= 2) {
-      this.gridColumnsTemplate = '1fr 1fr'
-      if (isPortrait) {
-        this.viewerItemWidth = this.screenWidth / 2
-        this.viewerItemHeight = this.viewerItemWidth / 2 * 3
-        this.gridHeight = this.viewerItemHeight
-      } else {
-        this.viewerItemWidth = this.screenWidth / 2
-        this.viewerItemHeight = this.viewerItemWidth / 3 * 2
-        this.gridHeight = this.viewerItemHeight
-      }
-    } else if (viewers.length <= 4) {
-      this.gridColumnsTemplate = '1fr 1fr'
-      if (isPortrait) {
-        this.viewerItemWidth = this.screenWidth / 2
-        this.viewerItemHeight = this.viewerItemWidth / 2 * 3
-        const rows = Math.ceil(viewers.length / 2)
-        this.gridHeight = rows * this.viewerItemHeight
-        if (this.gridHeight > this.screenHeight) {
-          this.gridHeight = '100%'
-        }
-      } else {
-        this.gridWidth = this.screenHeight * 1.5
-        this.gridHeight = '100%'
-        this.viewerItemWidth = '100%'
-        this.viewerItemHeight = '50%'
-      }
-    } else {
-      if (isPortrait) {
-        this.gridColumnsTemplate = '1fr 1fr 1fr'
-        this.viewerItemWidth = this.screenWidth / 3
-        this.viewerItemHeight = this.viewerItemWidth / 2 * 3
-        const rows = Math.ceil(viewers.length / 3)
-        this.gridHeight = rows * this.viewerItemHeight
-        if (this.gridHeight > this.screenHeight) {
-          this.gridHeight = '100%'
-        }
-      } else {
-        this.gridColumnsTemplate = '1fr 1fr 1fr 1fr'
-        this.viewerItemWidth = this.screenWidth / 4
-        this.viewerItemHeight = this.viewerItemWidth / 3 * 2
-        const rows = Math.ceil(viewers.length / 4)
-        this.gridHeight = rows * this.viewerItemHeight
-        if (this.gridHeight > this.screenHeight) {
-          this.gridHeight = '100%'
-        }
-      }
-    }
+    this.gridGeometry = new PLVSALinkMicGridGeometry(
+      this.linkmicViewers.length,
+      this.containerWidth,
+      this.containerHeight,
+      this.pageDataBus.isPortrait.value ?? true
+    )
   }
 
   aboutToDisappear(): void {
@@ -253,8 +211,6 @@ struct LinkMicTileLayout {
 struct LinkMicSpeakerLayout {
   @LocalStorageLink('sdk') sdk: PLVLiveSceneSDK = lateInit()
   @Consume('pageDataBus') pageDataBus: PLVSAPageDataBus
-  private readonly screenWidth: number = px2vp(display.getDefaultDisplaySync().width)
-  private readonly screenHeight: number = px2vp(display.getDefaultDisplaySync().height)
   @State isPortrait: boolean = true
   @State linkmicViewers: PLVLinkMicViewer[] = []
   private observers: MutableObserver[] = []
@@ -264,7 +220,7 @@ struct LinkMicSpeakerLayout {
       this.linkmicViewers = viewers
     })
       .pushTo(this.observers)
-    this.isPortrait = this.pageDataBus.isPortrait.value ?? true
+    this.pageDataBus.isPortrait.observe(it => this.isPortrait = it).pushTo(this.observers)
   }
 
   build() {
@@ -286,7 +242,7 @@ struct LinkMicSpeakerLayout {
             })
           }
           .id('plvsa_linkmic_speaker_layout_main_container')
-          .width(this.screenWidth / 3 * 2)
+          .width('66.666667%')
           .height('100%')
 
           Scroll() {
@@ -370,7 +326,7 @@ struct LinkMicGuestNoLiveLayout {
   aboutToAppear() {
     this.sdk.linkmicManager.localLinkMicViewer.observe(it => this.localLinkMicViewer = it)
       .pushTo(this.observers)
-    this.isPortrait = this.pageDataBus.isPortrait.value ?? true
+    this.pageDataBus.isPortrait.observe(it => this.isPortrait = it).pushTo(this.observers)
   }
 
   build() {
@@ -431,17 +387,14 @@ struct LinkMicGuestNoLiveLayout {
 struct LinkMicGuestLiveTileLayout {
   @LocalStorageLink('sdk') sdk: PLVLiveSceneSDK = lateInit()
   @Consume('pageDataBus') pageDataBus: PLVSAPageDataBus
-  private readonly screenWidth: number = px2vp(display.getDefaultDisplaySync().width)
-  private readonly screenHeight: number = px2vp(display.getDefaultDisplaySync().height)
+  private containerWidth: number = 0
+  private containerHeight: number = 0
   @State linkmicViewers: PLVLinkMicViewer[] = []
-  @State gridColumnsTemplate: string = '1fr 1fr'
-  @State viewerItemWidth: number | string = this.screenWidth
-  @State viewerItemHeight: number | string = this.screenHeight
-  @State gridWidth: number | string = '100%'
-  @State gridHeight: number | string = '100%'
+  @State gridGeometry: PLVSALinkMicGridGeometry = new PLVSALinkMicGridGeometry(0, 0, 0, true)
   private observers: MutableObserver[] = []
 
   aboutToAppear(): void {
+    this.pageDataBus.isPortrait.observe(() => this.layoutViewers()).pushTo(this.observers)
     const showChannelLinkMicViewersState = new DerivedState<PLVLinkMicViewer[]>(() => {
       const channelLinkMicViewers = this.sdk.linkmicManager.channelLinkMicViewers.value ?? []
       const localLinkMicViewer = this.sdk.linkmicManager.localLinkMicViewer.value
@@ -470,77 +423,38 @@ struct LinkMicGuestLiveTileLayout {
                 viewer: viewer
               })
             }
-            .width(this.viewerItemWidth)
-            .height(this.viewerItemHeight)
+            .width(this.gridGeometry.itemWidth)
+            .height(this.gridGeometry.itemHeight)
           },
           (viewer: PLVLinkMicViewer) => viewer.xcomponentId
         )
       }
-      .width(this.gridWidth)
-      .height(this.gridHeight)
-      .columnsTemplate(this.gridColumnsTemplate)
+      .width(this.gridGeometry.gridWidth)
+      .height(this.gridGeometry.gridHeight)
+      .columnsTemplate(this.gridGeometry.columnsTemplate)
     }
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
+    .onAreaChange((oldArea: Area, newArea: Area) => {
+      const width = Number(newArea.width)
+      const height = Number(newArea.height)
+      if (width === this.containerWidth && height === this.containerHeight) {
+        return
+      }
+      this.containerWidth = width
+      this.containerHeight = height
+      this.layoutViewers()
+    })
   }
 
   private layoutViewers() {
-    const viewers = this.linkmicViewers
-    const isPortrait = this.pageDataBus.isPortrait.value;
-    if (viewers.length <= 1) {
-      this.gridColumnsTemplate = '1fr'
-      this.viewerItemWidth = '100%'
-      this.viewerItemHeight = '100%'
-      this.gridHeight = '100%'
-    } else if (viewers.length <= 2) {
-      this.gridColumnsTemplate = '1fr 1fr'
-      if (isPortrait) {
-        this.viewerItemWidth = this.screenWidth / 2
-        this.viewerItemHeight = this.viewerItemWidth / 2 * 3
-        this.gridHeight = this.viewerItemHeight
-      } else {
-        this.viewerItemWidth = this.screenWidth / 2
-        this.viewerItemHeight = this.viewerItemWidth / 3 * 2
-        this.gridHeight = this.viewerItemHeight
-      }
-    } else if (viewers.length <= 4) {
-      this.gridColumnsTemplate = '1fr 1fr'
-      if (isPortrait) {
-        this.viewerItemWidth = this.screenWidth / 2
-        this.viewerItemHeight = this.viewerItemWidth / 2 * 3
-        const rows = Math.ceil(viewers.length / 2)
-        this.gridHeight = rows * this.viewerItemHeight
-        if (this.gridHeight > this.screenHeight) {
-          this.gridHeight = '100%'
-        }
-      } else {
-        this.gridWidth = this.screenHeight * 1.5
-        this.gridHeight = '100%'
-        this.viewerItemWidth = '100%'
-        this.viewerItemHeight = '50%'
-      }
-    } else {
-      if (isPortrait) {
-        this.gridColumnsTemplate = '1fr 1fr 1fr'
-        this.viewerItemWidth = this.screenWidth / 3
-        this.viewerItemHeight = this.viewerItemWidth / 2 * 3
-        const rows = Math.ceil(viewers.length / 3)
-        this.gridHeight = rows * this.viewerItemHeight
-        if (this.gridHeight > this.screenHeight) {
-          this.gridHeight = '100%'
-        }
-      } else {
-        this.gridColumnsTemplate = '1fr 1fr 1fr 1fr'
-        this.viewerItemWidth = this.screenWidth / 4
-        this.viewerItemHeight = this.viewerItemWidth / 3 * 2
-        const rows = Math.ceil(viewers.length / 4)
-        this.gridHeight = rows * this.viewerItemHeight
-        if (this.gridHeight > this.screenHeight) {
-          this.gridHeight = '100%'
-        }
-      }
-    }
+    this.gridGeometry = new PLVSALinkMicGridGeometry(
+      this.linkmicViewers.length,
+      this.containerWidth,
+      this.containerHeight,
+      this.pageDataBus.isPortrait.value ?? true
+    )
   }
 
   aboutToDisappear(): void {

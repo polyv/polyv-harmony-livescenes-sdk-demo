@@ -1,8 +1,10 @@
+import { PLVLWUserLevelSpans } from '../../widget/PLVLWUserLevelLabels'
 import { PLVRewardEvent } from '@polyvharmony/live-scenes-sdk'
 import { lateInit } from '@polyvharmony/media-player-sdk'
 
 @Component
 export struct PLVLWChatContentItemRewardMessage {
+  @StorageLink('plvlwUserLevelLabelRevision') private userLevelLabelRevision: number = 0
   message: PLVRewardEvent = lateInit()
   @State private name: string = ''
   @State private giftName: string = ''
@@ -17,6 +19,7 @@ export struct PLVLWChatContentItemRewardMessage {
   build() {
     Column() {
       Text() {
+        PLVLWUserLevelSpans(() => this.message.content?.getUserLevels() ?? [], true, () => this.userLevelLabelRevision)
         Span(`${this.name} `)
           .fontSize(14)
           .fontColor($r('app.color.plvlw_chat_name_foreground_viewer'))

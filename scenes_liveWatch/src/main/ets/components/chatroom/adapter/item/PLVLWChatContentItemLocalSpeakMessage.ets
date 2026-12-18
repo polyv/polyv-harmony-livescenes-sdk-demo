@@ -1,7 +1,6 @@
 import { PLVLiveSceneSDK, PLVLocalSpeakEvent } from '@polyvharmony/live-scenes-sdk'
 import { lateInit } from '@polyvharmony/media-player-sdk'
 import {
-  actorBackgroundColor,
   ChatContentItemLongPressPopup,
   ChatItemActionCallback,
   chatMessageAvatar,
@@ -33,12 +32,10 @@ export struct PLVLWChatContentItemLocalSpeakMessage {
       }
 
       PLVLWChatContentItemSpeakContent({
-        avatar: chatMessageAvatar(this.sdk.channelData.viewerAvatar, this.sdk.channelData.viewerType),
-        actor: this.sdk.channelData.viewerActor,
-        actorColorForeground: $r('app.color.plvlw_chat_actor_foreground_color'),
-        actorColorBackground: actorBackgroundColor(this.sdk.channelData.viewerType),
-        nick: this.sdk.channelData.viewerName,
-        nickColor: nickForegroundColor(this.sdk.channelData.viewerType),
+        avatar: chatMessageAvatar(this.message.user?.getPic(), this.message.user?.userType),
+        user: this.message.user,
+        nick: this.message.user?.nick,
+        nickColor: nickForegroundColor(this.message.user?.userType),
         speakMessage: this.message.speakMessage,
         speakMessageColor: $r('app.color.plvlw_chat_content_speak_message_color')
       })

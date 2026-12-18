@@ -1,3 +1,5 @@
+import { PLVLWProductHotBannerLayout } from '../product/PLVLWProductHotBannerLayout'
+import { PLVLWCommentAtmosphereLayout } from '../atmosphere/PLVLWCommentAtmosphereLayout'
 import {
   IPLVCanOverLenEvent,
   IPLVCanReplyEvent,
@@ -5,6 +7,8 @@ import {
   PLVBaseIdEvent,
   PLVBaseIdUserEvent,
   PLVChannelData,
+  PLVChatBehaviorData,
+  MenuType,
   PLVChatImgEvent,
   PLVChatPlaybackDataVO,
   PLVCommonConstants,
@@ -51,6 +55,7 @@ import {
   PLVLWChatOverLengthMessageDialogPayload
 } from '../widget/PLVLWChatOverLengthMessageDialog';
 import { PLVLWPinnedAnnouncementLayout } from '../widget/PLVLWPinnedAnnouncementLayout';
+import { PLVLWChatBehaviorLayout } from '../widget/PLVLWChatBehaviorLayout'
 import { PLVLWRewardMessageLayout } from '../widget/PLVLWRewardMessageLayout';
 
 const TAG = '[PLVLWChatLiveContentLayout]'
@@ -69,6 +74,8 @@ const PLAYBACK_REQUEST_HISTORY_MESSAGE_ONLY_SESSION: boolean = true
 
 @Component
 export struct PLVLWChatLiveContentLayout {
+  @Prop displayEffectsEnabled: boolean = true
+  @State private productHotBannerVisible: boolean = false
   @LocalStorageLink('sdk') sdk: PLVLiveSceneSDK = lateInit()
   @LocalStorageLink('channelData') channelData: PLVChannelData = lateInit()
   @Consume('layoutDataBus') layoutDataBus: PLVLWLayoutDataBus
@@ -85,13 +92,24 @@ export struct PLVLWChatLiveContentLayout {
   private lastRecordSessionId?: string
   @State isChatPlaybackTipsVisible: boolean = this.isChatPlayback()
   private observers: MutableObserver[] = []
+  @State private behaviorData: PLVChatBehaviorData = new PLVChatBehaviorData()
+  @State private behaviorHistoryReady: boolean = false
+  @State private behaviorFooterAttached: boolean = false
+  @State private isAtBottom: boolean = true
+  private chatListVisible: boolean = false
+  private revealBehaviorAfterLayout: boolean = false
 
   aboutToAppear(): void {
+    this.sdk.productManager.hotBanner.data.observe(value => {
+      this.productHotBannerVisible = value.id > 0
+    }).pushTo(this.observers)
     this.onPlayerData()
     this.onChatPlaybackData()
     this.observeOnlineChatroomMessages()
     this.loadHistoryMessage()
     this.setupMessageCallback()
+    this.observeBehaviorReminder()
+    this.getUIContext().getUIObserver().on('didLayout', this.onBehaviorDidLayout)
 
     watchStates(() => {
       const messageCount = (this.adapter.getChatMessagesState().value ?? []).length
@@ -171,14 +189,33 @@ export struct PLVLWChatLiveContentLayout {
             },
             (item: PLVBaseIdEvent) => item.getUniqueId()
           )
+          if (this.behaviorFooterAttached && this.behaviorHistoryReady) {
+            ListItem() {
+              PLVLWChatBehaviorLayout({ data: this.behaviorData })
+            }
+            .opacity(this.isAtBottom ? 1 : 0)
+
+          }
         }
         .scrollBar(BarState.Off)
+        .onDidScroll(() => {
+          this.isAtBottom = this.scroller.isAtEnd()
+          if (this.isAtBottom && this.behaviorData.id > 0 && !this.behaviorFooterAttached) {
+            this.revealBehaviorAfterLayout = true
+            this.behaviorFooterAttached = true
+          }
+        })
         .onScrollIndex((start, end) => {
-          this.lastVisibleIndex = end
-          this.readLatestMessageIndex.value = Math.max(this.readLatestMessageIndex.value ?? -1, end)
+          const lastMessageIndex = this.adapter.getChatMessages().length - 1
+          this.lastVisibleIndex = Math.min(end, lastMessageIndex)
+          this.readLatestMessageIndex.value = Math.max(this.readLatestMessageIndex.value ?? -1, this.lastVisibleIndex)
         })
       }
       .id('plvlw_chat_live_content')
+      .onVisibleAreaChange([0], (visible: boolean) => {
+        this.chatListVisible = visible
+        this.updateBehaviorVisibility()
+      })
       .pullToRefresh(this.enableRefresh)
       .onRefreshing(() => {
         this.loadHistoryMessage()
@@ -188,6 +225,26 @@ export struct PLVLWChatLiveContentLayout {
         bottom: { anchor: PLVCommonConstants.CONTAINER, align: VerticalAlign.Bottom },
       })
       .pullDownRatio(this.isChatPlayback() ? 0 : undefined)
+
+      // 两个特效覆盖消息区，保持欢迎语、公告和消息列表原有布局。
+      PLVLWProductHotBannerLayout({ displayEnabled: this.displayEffectsEnabled })
+        .id('plvlw_product_hot_banner')
+        .zIndex(1)
+        .width('100%')
+        .alignRules({
+          top: { anchor: 'plvlw_chat_pinned_announcement_layout', align: VerticalAlign.Bottom },
+          start: { anchor: PLVCommonConstants.CONTAINER, align: HorizontalAlign.Start }
+        })
+        .margin({ bottom: this.productHotBannerVisible && this.displayEffectsEnabled ? 6 : 0 })
+
+      PLVLWCommentAtmosphereLayout({ displayEnabled: this.displayEffectsEnabled })
+        .id('plvlw_comment_atmosphere')
+        .zIndex(1)
+        .width('100%')
+        .alignRules({
+          top: { anchor: 'plvlw_product_hot_banner', align: VerticalAlign.Bottom },
+          start: { anchor: PLVCommonConstants.CONTAINER, align: HorizontalAlign.Start }
+        })
 
       PLVLWRewardMessageLayout()
         .id('plvlw_chat_reward_message_layout')
@@ -223,6 +280,42 @@ export struct PLVLWChatLiveContentLayout {
         this.scroller.scrollEdge(Edge.Bottom)
       })
     }
+  }
+
+  private readonly onBehaviorDidLayout = (): void => {
+    if (!this.revealBehaviorAfterLayout || !this.behaviorFooterAttached || !this.behaviorHistoryReady) { return }
+    this.revealBehaviorAfterLayout = false
+    const id = this.behaviorData.id
+    setTimeout(() => {
+      if (this.behaviorFooterAttached && this.behaviorData.id === id) {
+        this.scroller.scrollToIndex(this.adapter.totalCount(), false, ScrollAlign.END)
+      }
+    })
+  }
+
+  private observeBehaviorReminder(): void {
+    this.sdk.chatroomManager.behaviorReminder.data.observe(value => {
+      const followBottom = this.scroller.isAtEnd()
+      this.behaviorData = value
+      if (value.id === 0) {
+        this.behaviorFooterAttached = false
+        this.revealBehaviorAfterLayout = false
+      } else if (followBottom || this.behaviorFooterAttached) {
+        this.revealBehaviorAfterLayout = followBottom
+        this.behaviorFooterAttached = true
+      }
+    }).pushTo(this.observers)
+    watchStates(() => this.updateBehaviorVisibility()).pushTo(this.observers)
+  }
+
+  private updateBehaviorVisibility(): void {
+    // watchStates 需要先读取所有响应式条件，避免初始不可见时被短路而漏订阅菜单变化。
+    const chat = this.layoutDataBus.chatTabStatus.value
+    const portrait = this.layoutDataBus.isPortrait.value ?? true
+    const menu = this.layoutDataBus.contentTabMenuStatus.value?.selectTabType
+    const visible = this.channelData.loginType === PLVLoginType.LIVE && this.chatListVisible
+      && portrait && !!chat?.isEnableChatTab && !chat.isSelectQuizTab && menu === MenuType.CHAT
+    this.sdk.chatroomManager.behaviorReminder.setVisible(this, visible)
   }
 
   private onPlayerData() {
@@ -414,6 +507,7 @@ export struct PLVLWChatLiveContentLayout {
     const isNoMoreHistory = historyObjects.length < loadHistoryCount
     this.readLatestMessageIndex.value += historyMessages.length
     this.adapter.appendFirst(historyMessages)
+    this.behaviorHistoryReady = true
     setTimeout(() => {
       if (isFirstLoad) {
         this.scroller.scrollEdge(Edge.Bottom)
@@ -546,6 +640,8 @@ export struct PLVLWChatLiveContentLayout {
   }
 
   aboutToDisappear(): void {
+    this.getUIContext().getUIObserver().off('didLayout', this.onBehaviorDidLayout)
+    this.sdk.chatroomManager.behaviorReminder.setVisible(this, false)
     MutableObserver.disposeAll(this.observers)
   }
 }

@@ -7,7 +7,6 @@ import {
 } from '@polyvharmony/live-scenes-sdk'
 import { lateInit } from '@polyvharmony/media-player-sdk'
 import {
-  actorBackgroundColor,
   ChatItemActionCallback,
   chatMessageAvatar,
   nickForegroundColor,
@@ -34,9 +33,7 @@ export struct PLVLWChatContentItemRedPaperMessage {
     Column() {
       PLVLWChatContentItemSpeakContent({
         avatar: chatMessageAvatar(this.message.user?.getPic(), this.message.user?.userType),
-        actor: this.message.user?.getActor(),
-        actorColorForeground: $r('app.color.plvlw_chat_actor_foreground_color'),
-        actorColorBackground: actorBackgroundColor(this.message.user?.userType),
+        user: this.message.user,
         nick: this.message.user?.nick,
         nickColor: nickForegroundColor(this.message.user?.userType)
       })

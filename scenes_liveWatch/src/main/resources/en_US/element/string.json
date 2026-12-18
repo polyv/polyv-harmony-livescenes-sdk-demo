@@ -495,6 +495,34 @@
     {
       "name": "plvlw_player_seek_forward",
       "value": "Forward %d seconds"
+    },
+    {
+      "name": "plvlw_chat_behavior_visit",
+      "value": "joined"
+    },
+    {
+      "name": "plvlw_chat_behavior_like",
+      "value": "liked"
+    },
+    {
+      "name": "plvlw_chat_behavior_follow",
+      "value": "followed the host"
+    },
+    {
+      "name": "plvlw_chat_behavior_reconnect",
+      "value": "Chat reconnected successfully"
+    },
+    {
+      "name": "plvlw_product_hot_banner_tip",
+      "value": "Hot sale"
+    },
+    {
+      "name": "plvlw_product_hot_banner_unavailable",
+      "value": "This product is currently unavailable"
+    },
+    {
+      "name": "plvlw_product_hot_banner_inner",
+      "value": "Direct purchase is not supported in this app"
     }
   ]
 }
